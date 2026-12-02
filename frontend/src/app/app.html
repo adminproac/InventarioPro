@@ -1,0 +1,31 @@
+<!--
+  Proyecto : InventarioPro
+  Archivo  : src/app/app.html
+  Autor    : Jesus Duarte
+  Descripcion: Plantilla del componente raiz: barra de navegacion de Bootstrap
+               y el <router-outlet>, donde Angular pone la pagina actual.
+               routerLinkActive="active" resalta el enlace de la pagina abierta.
+-->
+<nav class="navbar navbar-expand navbar-dark bg-dark mb-4">
+  <div class="container">
+    <a class="navbar-brand fw-bold" routerLink="/">{{ titulo }}</a>
+    <ul class="navbar-nav flex-wrap">
+      <li class="nav-item">
+        <a class="nav-link" routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Dashboard</a>
+      </li>
+      <li class="nav-item"><a class="nav-link" routerLink="/categorias" routerLinkActive="active">Categorías</a></li>
+      <li class="nav-item"><a class="nav-link" routerLink="/proveedores" routerLinkActive="active">Proveedores</a></li>
+      <li class="nav-item"><a class="nav-link" routerLink="/productos" routerLinkActive="active">Productos</a></li>
+      <li class="nav-item"><a class="nav-link" routerLink="/clientes" routerLinkActive="active">Clientes</a></li>
+      <li class="nav-item"><a class="nav-link" routerLink="/ordenes" routerLinkActive="active">Órdenes</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="container pb-5">
+  <router-outlet />
+</main>
+
+<footer class="text-center text-muted small pb-3">
+  InventarioPro · Desarrollado por Jesus Duarte · Angular + ASP.NET Core + SQL Server
+</footer>

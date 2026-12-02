@@ -1,0 +1,98 @@
+<!--
+  Proyecto : InventarioPro
+  Archivo  : src/app/paginas/productos/productos.html
+  Autor    : Jesus Duarte
+  Descripcion: Vista de Productos. Los <select> usan [ngValue] para guardar el
+               Id numerico de la categoria/proveedor elegido.
+               | currency:'USD' muestra el precio como $1,234.50
+               El stock se pinta en rojo si es menor que 5.
+-->
+<h2 class="mb-3">Productos</h2>
+
+@if (mensaje()) { <div class="alert alert-success">{{ mensaje() }}</div> }
+@if (error()) { <div class="alert alert-danger">{{ error() }}</div> }
+
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h5 class="card-title">{{ formulario.productoId === 0 ? 'Nuevo producto' : 'Editar producto' }}</h5>
+        <form (ngSubmit)="guardar()" #f="ngForm">
+          <div class="mb-2">
+            <label class="form-label">Nombre *</label>
+            <input class="form-control" name="nombre" [(ngModel)]="formulario.nombre" required>
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Descripción</label>
+            <input class="form-control" name="descripcion" [(ngModel)]="formulario.descripcion">
+          </div>
+          <div class="row">
+            <div class="col mb-2">
+              <label class="form-label">Precio *</label>
+              <input class="form-control" type="number" min="0" step="0.01" name="precio" [(ngModel)]="formulario.precio" required>
+            </div>
+            <div class="col mb-2">
+              <label class="form-label">Stock *</label>
+              <input class="form-control" type="number" min="0" name="stock" [(ngModel)]="formulario.stock" required>
+            </div>
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Categoría *</label>
+            <select class="form-select" name="categoriaId" [(ngModel)]="formulario.categoriaId">
+              <option [ngValue]="0" disabled>-- Seleccione --</option>
+              @for (c of categorias(); track c.categoriaId) {
+                <option [ngValue]="c.categoriaId">{{ c.nombre }}</option>
+              }
+            </select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Proveedor *</label>
+            <select class="form-select" name="proveedorId" [(ngModel)]="formulario.proveedorId">
+              <option [ngValue]="0" disabled>-- Seleccione --</option>
+              @for (p of proveedores(); track p.proveedorId) {
+                <option [ngValue]="p.proveedorId">{{ p.nombre }}</option>
+              }
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Imagen (se guarda en S3)</label>
+            <input #inputArchivo class="form-control" type="file" accept="image/*" (change)="seleccionarArchivo($event)">
+          </div>
+          <button class="btn btn-primary me-2" type="submit" [disabled]="f.invalid">Guardar</button>
+          <button class="btn btn-outline-secondary" type="button" (click)="cancelar()">Cancelar</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <table class="table table-hover align-middle bg-white shadow-sm">
+      <thead class="table-dark">
+        <tr><th>Imagen</th><th>Producto</th><th>Categoría</th><th>Precio</th><th>Stock</th><th class="text-end">Acciones</th></tr>
+      </thead>
+      <tbody>
+        @for (p of lista(); track p.productoId) {
+          <tr>
+            <td>
+              @if (p.imagenUrl) {
+                <img [src]="p.imagenUrl" class="miniatura" [alt]="p.nombre">
+              } @else {
+                <span class="text-muted small">Sin imagen</span>
+              }
+            </td>
+            <td>{{ p.nombre }}<div class="small text-muted">{{ p.proveedorNombre }}</div></td>
+            <td>{{ p.categoriaNombre }}</td>
+            <td>{{ p.precio | currency:'USD' }}</td>
+            <td [class.text-danger]="p.stock < 5" [class.fw-bold]="p.stock < 5">{{ p.stock }}</td>
+            <td class="text-end">
+              <button class="btn btn-sm btn-outline-primary me-1" (click)="editar(p)">Editar</button>
+              <button class="btn btn-sm btn-outline-danger" (click)="eliminar(p)">Eliminar</button>
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="6" class="text-center text-muted">No hay productos.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>

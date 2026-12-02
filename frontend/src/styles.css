@@ -1,0 +1,21 @@
+/*
+  Proyecto : InventarioPro
+  Archivo  : src/styles.css
+  Autor    : Jesus Duarte
+  Descripcion: Estilos globales. Casi todo el diseno viene de Bootstrap 5
+               (se carga en angular.json); aqui solo hay unos ajustes.
+*/
+
+/* Miniatura de la imagen del producto en la tabla */
+.miniatura {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 6px;
+}
+
+/* Tarjetas del dashboard */
+.tarjeta-numero {
+  font-size: 2rem;
+  font-weight: 700;
+}

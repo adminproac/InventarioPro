@@ -1,0 +1,63 @@
+<!--
+  Proyecto : InventarioPro
+  Archivo  : src/app/paginas/categorias/categorias.html
+  Autor    : Jesus Duarte
+  Descripcion: Vista de Categorias. A la izquierda el formulario y a la derecha
+               la tabla. Sintaxis de Angular usada:
+                 {{ valor }}        -> muestra un valor
+                 [(ngModel)]        -> une un input con una propiedad (dos vias)
+                 (ngSubmit)/(click) -> ejecuta un metodo del componente
+                 @if / @for         -> condicion y ciclo dentro del HTML
+-->
+<h2 class="mb-3">Categorías</h2>
+
+@if (mensaje()) { <div class="alert alert-success">{{ mensaje() }}</div> }
+@if (error()) { <div class="alert alert-danger">{{ error() }}</div> }
+
+<div class="row g-4">
+  <!-- Formulario -->
+  <div class="col-md-4">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h5 class="card-title">{{ formulario.categoriaId === 0 ? 'Nueva categoría' : 'Editar categoría' }}</h5>
+        <form (ngSubmit)="guardar()" #f="ngForm">
+          <div class="mb-3">
+            <label class="form-label">Nombre *</label>
+            <input class="form-control" name="nombre" [(ngModel)]="formulario.nombre" required maxlength="100">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Descripción</label>
+            <textarea class="form-control" name="descripcion" [(ngModel)]="formulario.descripcion" rows="2"></textarea>
+          </div>
+          <!-- El boton se desactiva si el formulario no es valido (nombre vacio) -->
+          <button class="btn btn-primary me-2" type="submit" [disabled]="f.invalid">Guardar</button>
+          <button class="btn btn-outline-secondary" type="button" (click)="cancelar()">Cancelar</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tabla -->
+  <div class="col-md-8">
+    <table class="table table-hover bg-white shadow-sm">
+      <thead class="table-dark">
+        <tr><th>Id</th><th>Nombre</th><th>Descripción</th><th class="text-end">Acciones</th></tr>
+      </thead>
+      <tbody>
+        @for (c of lista(); track c.categoriaId) {
+          <tr>
+            <td>{{ c.categoriaId }}</td>
+            <td>{{ c.nombre }}</td>
+            <td>{{ c.descripcion }}</td>
+            <td class="text-end">
+              <button class="btn btn-sm btn-outline-primary me-1" (click)="editar(c)">Editar</button>
+              <button class="btn btn-sm btn-outline-danger" (click)="eliminar(c)">Eliminar</button>
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="4" class="text-center text-muted">No hay categorías.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>

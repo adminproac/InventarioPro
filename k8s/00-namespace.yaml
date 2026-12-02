@@ -1,0 +1,14 @@
+# =============================================================================
+# Proyecto : InventarioPro
+# Archivo  : k8s/00-namespace.yaml
+# Autor    : Jesus Duarte
+# Descripcion: Namespace = "carpeta" dentro de Kubernetes. Todo el proyecto
+#              vive en "inventariopro" y se puede borrar de una sola vez:
+#                  kubectl delete namespace inventariopro
+# Los archivos se numeran (00, 01, 02...) para que "kubectl apply -f k8s/"
+# los aplique en orden.
+# =============================================================================
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: inventariopro

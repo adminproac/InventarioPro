@@ -1,0 +1,68 @@
+<!--
+  Proyecto : InventarioPro
+  Archivo  : src/app/paginas/clientes/clientes.html
+  Autor    : Jesus Duarte
+  Descripcion: Vista de Clientes: formulario (crear/editar) + tabla.
+-->
+<h2 class="mb-3">Clientes</h2>
+
+@if (mensaje()) { <div class="alert alert-success">{{ mensaje() }}</div> }
+@if (error()) { <div class="alert alert-danger">{{ error() }}</div> }
+
+<div class="row g-4">
+  <div class="col-md-4">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <h5 class="card-title">{{ formulario.clienteId === 0 ? 'Nuevo cliente' : 'Editar cliente' }}</h5>
+        <form (ngSubmit)="guardar()" #f="ngForm">
+          <div class="mb-2">
+            <label class="form-label">Nombres *</label>
+            <input class="form-control" name="nombres" [(ngModel)]="formulario.nombres" required>
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Apellidos *</label>
+            <input class="form-control" name="apellidos" [(ngModel)]="formulario.apellidos" required>
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Email *</label>
+            <input class="form-control" type="email" name="email" [(ngModel)]="formulario.email" required email>
+          </div>
+          <div class="mb-2">
+            <label class="form-label">Teléfono</label>
+            <input class="form-control" name="telefono" [(ngModel)]="formulario.telefono">
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Dirección</label>
+            <input class="form-control" name="direccion" [(ngModel)]="formulario.direccion">
+          </div>
+          <button class="btn btn-primary me-2" type="submit" [disabled]="f.invalid">Guardar</button>
+          <button class="btn btn-outline-secondary" type="button" (click)="cancelar()">Cancelar</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-md-8">
+    <table class="table table-hover bg-white shadow-sm">
+      <thead class="table-dark">
+        <tr><th>Id</th><th>Nombre</th><th>Email</th><th>Teléfono</th><th class="text-end">Acciones</th></tr>
+      </thead>
+      <tbody>
+        @for (c of lista(); track c.clienteId) {
+          <tr>
+            <td>{{ c.clienteId }}</td>
+            <td>{{ c.nombres }} {{ c.apellidos }}<div class="small text-muted">{{ c.direccion }}</div></td>
+            <td>{{ c.email }}</td>
+            <td>{{ c.telefono }}</td>
+            <td class="text-end">
+              <button class="btn btn-sm btn-outline-primary me-1" (click)="editar(c)">Editar</button>
+              <button class="btn btn-sm btn-outline-danger" (click)="eliminar(c)">Eliminar</button>
+            </td>
+          </tr>
+        } @empty {
+          <tr><td colspan="5" class="text-center text-muted">No hay clientes.</td></tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</div>

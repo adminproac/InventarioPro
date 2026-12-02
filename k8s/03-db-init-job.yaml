@@ -1,0 +1,32 @@
+# =============================================================================
+# Proyecto : InventarioPro
+# Archivo  : k8s/03-db-init-job.yaml
+# Autor    : Jesus Duarte
+# Descripcion: Job = tarea que corre UNA vez y termina. Usa la imagen
+#              ghcr.io/adminproac/inventariopro-database:latest
+#              (la construye el pipeline de GitHub Actions) para ejecutar
+#              los scripts 01..04 contra el Service "sqlserver".
+#              El script espera solo hasta que SQL Server responda.
+# =============================================================================
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: db-init
+  namespace: inventariopro
+spec:
+  backoffLimit: 4              # si falla, lo reintenta hasta 4 veces
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: db-init
+          image: ghcr.io/adminproac/inventariopro-database:latest
+          imagePullPolicy: Always          # siempre bajar la ultima version de GHCR
+          env:
+            - name: DB_HOST
+              value: "sqlserver"
+            - name: MSSQL_SA_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: inventariopro-secretos
+                  key: MSSQL_SA_PASSWORD

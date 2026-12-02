@@ -1,0 +1,33 @@
+# Autor: Jesus Duarte - archivos que NO se suben a GitHub
+#
+# El archivo .env tiene la contrasena local. Nunca se sube.
+# Si quieres la contrasena de demo, usa .env.example (ese SI se sube).
+
+# Secretos locales
+.env
+
+# Zips que se copian en esta carpeta (no van al repositorio)
+*.zip
+
+# .NET
+backend/bin/
+backend/obj/
+
+# Angular / Node
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+
+# Terraform
+aws/terraform/.terraform/
+aws/terraform/*.tfstate*
+
+# Logs
+*.log
+
+# Editores / sistema
+.vs/
+.idea/
+*.user
+Thumbs.db
+.DS_Store

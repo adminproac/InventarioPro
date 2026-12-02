@@ -1,0 +1,80 @@
+# =============================================================================
+# Proyecto : InventarioPro
+# Archivo  : k8s/02-sqlserver.yaml
+# Autor    : Jesus Duarte
+# Descripcion: Base de datos SQL Server en Kubernetes. Tiene 3 partes:
+#   1. PersistentVolumeClaim (PVC): pide 2 GB de disco que NO se borran
+#      aunque el Pod se reinicie.
+#   2. Deployment: crea y vigila 1 Pod con SQL Server.
+#   3. Service (ClusterIP): nombre fijo "sqlserver" dentro del cluster para
+#      que la API y el Job lo encuentren. No se expone fuera del cluster.
+# =============================================================================
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sqlserver-datos
+  namespace: inventariopro
+spec:
+  accessModes:
+    - ReadWriteOnce            # un solo nodo puede escribir (suficiente aqui)
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sqlserver
+  namespace: inventariopro
+spec:
+  replicas: 1                  # una base de datos = una sola copia
+  selector:
+    matchLabels:
+      app: sqlserver
+  template:
+    metadata:
+      labels:
+        app: sqlserver
+    spec:
+      securityContext:
+        fsGroup: 10001         # el usuario "mssql" puede escribir en el disco
+      containers:
+        - name: sqlserver
+          image: mcr.microsoft.com/mssql/server:2022-latest
+          ports:
+            - containerPort: 1433
+          env:
+            - name: ACCEPT_EULA
+              value: "Y"
+            - name: MSSQL_PID
+              value: "Express"
+            - name: TZ                 # hora de Atlanta para las fechas de las ordenes
+              value: "America/New_York"
+            - name: MSSQL_SA_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: inventariopro-secretos
+                  key: MSSQL_SA_PASSWORD
+          resources:
+            requests:
+              memory: "2Gi"    # SQL Server necesita al menos 2 GB de RAM
+          volumeMounts:
+            - name: datos
+              mountPath: /var/opt/mssql
+      volumes:
+        - name: datos
+          persistentVolumeClaim:
+            claimName: sqlserver-datos
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sqlserver
+  namespace: inventariopro
+spec:
+  type: ClusterIP              # solo visible dentro del cluster
+  selector:
+    app: sqlserver
+  ports:
+    - port: 1433
+      targetPort: 1433

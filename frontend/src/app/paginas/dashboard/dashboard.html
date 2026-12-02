@@ -1,0 +1,54 @@
+<!--
+  Proyecto : InventarioPro
+  Archivo  : src/app/paginas/dashboard/dashboard.html
+  Autor    : Jesus Duarte
+  Descripcion: Tarjetas de Bootstrap con los numeros principales.
+               "@if (resumen(); as r)" guarda el valor en "r" para usarlo abajo.
+-->
+<h2 class="mb-4">Dashboard</h2>
+
+@if (error()) { <div class="alert alert-danger">{{ error() }}</div> }
+
+@if (resumen(); as r) {
+  <div class="row g-3">
+    <div class="col-6 col-md-4 col-lg-2">
+      <a routerLink="/categorias" class="card text-center shadow-sm text-decoration-none">
+        <div class="card-body"><div class="tarjeta-numero text-primary">{{ r.totalCategorias }}</div>Categorías</div>
+      </a>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+      <a routerLink="/proveedores" class="card text-center shadow-sm text-decoration-none">
+        <div class="card-body"><div class="tarjeta-numero text-primary">{{ r.totalProveedores }}</div>Proveedores</div>
+      </a>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+      <a routerLink="/productos" class="card text-center shadow-sm text-decoration-none">
+        <div class="card-body"><div class="tarjeta-numero text-primary">{{ r.totalProductos }}</div>Productos</div>
+      </a>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+      <a routerLink="/clientes" class="card text-center shadow-sm text-decoration-none">
+        <div class="card-body"><div class="tarjeta-numero text-primary">{{ r.totalClientes }}</div>Clientes</div>
+      </a>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+      <a routerLink="/ordenes" class="card text-center shadow-sm text-decoration-none">
+        <div class="card-body"><div class="tarjeta-numero text-primary">{{ r.totalOrdenes }}</div>Órdenes</div>
+      </a>
+    </div>
+    <div class="col-6 col-md-4 col-lg-2">
+      <div class="card text-center shadow-sm">
+        <div class="card-body"><div class="tarjeta-numero text-danger">{{ r.productosBajoStock }}</div>Bajo stock (&lt; 5)</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card shadow-sm mt-4">
+    <div class="card-body text-center">
+      <div class="text-muted">Ventas totales (sin órdenes canceladas)</div>
+      <div class="tarjeta-numero text-success">{{ r.ventasTotales | currency:'USD' }}</div>
+    </div>
+  </div>
+} @else if (!error()) {
+  <p class="text-muted">Cargando...</p>
+}

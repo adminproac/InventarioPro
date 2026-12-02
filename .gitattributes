@@ -1,0 +1,6 @@
+# Autor: Jesus Duarte
+# Los scripts de bash corren dentro de contenedores Linux: deben tener saltos
+# de linea LF (Linux), aunque el proyecto se edite en Windows.
+*.sh   text eol=lf
+*.yml  text eol=lf
+*.yaml text eol=lf

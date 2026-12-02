@@ -1,0 +1,87 @@
+# =============================================================================
+# Proyecto : InventarioPro
+# Archivo  : .github/workflows/ci-cd.yml
+# Autor    : Jesus Duarte
+# Descripcion: Pipeline de CI/CD (Integracion Continua / Entrega Continua).
+#
+# Que hace este archivo:
+#   1. Se dispara solo cuando haces push a la rama "main"
+#      (o cuando lo lanzas a mano con "Run workflow").
+#   2. GitHub presta una maquina virtual (ubuntu-latest) por unos minutos.
+#   3. Esa maquina descarga el codigo, construye 3 imagenes de Docker
+#      (database, backend, frontend) y las sube a GitHub Container Registry
+#      (ghcr.io). Eso es el equivalente gratis de Amazon ECR.
+#   4. Kubernetes (en tu PC, simulando Amazon EKS) despues descarga esas
+#      imagenes con: kubectl apply -f k8s/
+#
+# No tienes que crear ninguna contrasena: GitHub entrega sola GITHUB_TOKEN.
+# =============================================================================
+
+name: CI/CD
+
+# Cuando corre este pipeline
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:          # boton "Run workflow" en la pestana Actions
+
+# Permisos del token automatico de GitHub.
+# "packages: write" es lo que permite subir imagenes a ghcr.io.
+permissions:
+  contents: read
+  packages: write
+
+# Prefijo de las imagenes. GHCR exige el dueno en minusculas.
+# Resultado: ghcr.io/adminproac/inventariopro-backend:latest
+env:
+  REGISTRY: ghcr.io/adminproac
+
+jobs:
+  build-and-push:
+    name: Construir y subir imagenes
+    runs-on: ubuntu-latest
+    steps:
+      # Paso 1: bajar el codigo del commit que disparo el pipeline
+      - name: Descargar el codigo
+        uses: actions/checkout@v4
+
+      # Paso 2: iniciar sesion en el registro de contenedores de GitHub
+      - name: Iniciar sesion en GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Paso 3: construir cada imagen y subirla con dos etiquetas:
+      #   - latest     -> la que usa Kubernetes (k8s/*.yaml)
+      #   - el SHA     -> deja un historial (que version se construyo exactamente)
+      - name: Construir y subir imagen de la base de datos
+        run: |
+          docker build \
+            --label org.opencontainers.image.source=https://github.com/adminproac/InventarioPro \
+            -t $REGISTRY/inventariopro-database:latest \
+            -t $REGISTRY/inventariopro-database:${{ github.sha }} \
+            ./database
+          docker push $REGISTRY/inventariopro-database:latest
+          docker push $REGISTRY/inventariopro-database:${{ github.sha }}
+
+      - name: Construir y subir imagen del backend
+        run: |
+          docker build \
+            --label org.opencontainers.image.source=https://github.com/adminproac/InventarioPro \
+            -t $REGISTRY/inventariopro-backend:latest \
+            -t $REGISTRY/inventariopro-backend:${{ github.sha }} \
+            ./backend
+          docker push $REGISTRY/inventariopro-backend:latest
+          docker push $REGISTRY/inventariopro-backend:${{ github.sha }}
+
+      - name: Construir y subir imagen del frontend
+        run: |
+          docker build \
+            --label org.opencontainers.image.source=https://github.com/adminproac/InventarioPro \
+            -t $REGISTRY/inventariopro-frontend:latest \
+            -t $REGISTRY/inventariopro-frontend:${{ github.sha }} \
+            ./frontend
+          docker push $REGISTRY/inventariopro-frontend:latest
+          docker push $REGISTRY/inventariopro-frontend:${{ github.sha }}

@@ -1,0 +1,103 @@
+# =============================================================================
+# Proyecto     : InventarioPro
+# Archivo      : docker-compose.yml
+# Autor        : Jesus Duarte
+# Fecha        : 2026-12-01
+# Descripcion  : Levanta TODO el sistema con un solo comando:
+#                    docker compose up --build
+#
+# Servicios (contenedores) y puertos en su PC:
+#   sqlserver  -> SQL Server 2022 Express        localhost:1433
+#   db-init    -> corre los scripts .sql y termina (no tiene puerto)
+#   localstack -> AWS simulado (S3)              http://localhost:4566
+#   backend    -> API ASP.NET Core + Swagger     http://localhost:5000/swagger
+#   frontend   -> Angular servido por nginx      http://localhost:8080
+#
+# Dentro de la red de Docker los contenedores se llaman por su NOMBRE de
+# servicio (ej. el backend se conecta a "sqlserver", no a "localhost").
+# La contrasena se toma del archivo .env (variable MSSQL_SA_PASSWORD).
+# =============================================================================
+
+services:
+
+  # ---------------------------------------------------------------- Base de datos
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: inventariopro-sqlserver
+    environment:
+      ACCEPT_EULA: "Y"                         # aceptar licencia (obligatorio)
+      MSSQL_PID: "Express"                     # edicion gratuita
+      TZ: "America/New_York"                   # hora de Atlanta para SYSDATETIME()
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+    ports:
+      - "1433:1433"                            # para conectarse con SSMS / Azure Data Studio
+    volumes:
+      - sqldata:/var/opt/mssql                 # los datos sobreviven a reinicios
+    healthcheck:                               # "sano" cuando responde a SELECT 1
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$${MSSQL_SA_PASSWORD}\" -Q \"SELECT 1\" || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  # ---------------------------------------------------- Inicializacion de la base
+  db-init:
+    build: ./database
+    image: inventariopro-db-init:1.0
+    container_name: inventariopro-db-init
+    environment:
+      DB_HOST: sqlserver
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD}
+    depends_on:
+      sqlserver:
+        condition: service_healthy             # espera a que SQL Server este listo
+    restart: "no"                              # corre una vez y termina
+
+  # ------------------------------------------------------- AWS local (LocalStack)
+  localstack:
+    # Version 4.4.0 fija: es gratis y no pide cuenta ni token.
+    # (Las versiones nuevas "latest" exigen un LOCALSTACK_AUTH_TOKEN.)
+    image: localstack/localstack:4.4.0
+    container_name: inventariopro-localstack
+    environment:
+      SERVICES: "s3"                           # solo necesitamos S3
+      AWS_DEFAULT_REGION: "us-east-1"
+    ports:
+      - "4566:4566"
+    volumes:
+      # Script que crea el bucket cuando LocalStack termina de arrancar
+      - ./aws/init-s3.sh:/etc/localstack/init/ready.d/init-s3.sh
+
+  # ----------------------------------------------------------- API (C# .NET 10)
+  backend:
+    build: ./backend
+    image: inventariopro-backend:1.0
+    container_name: inventariopro-backend
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Development"
+      # Doble guion bajo (__) = seccion de appsettings.json (ConnectionStrings:InventarioDb)
+      ConnectionStrings__InventarioDb: "Server=sqlserver,1433;Database=InventarioPro;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True"
+      S3__ServiceUrl: "http://localstack:4566"   # la API habla con LocalStack por la red interna
+      S3__PublicUrl: "http://localhost:4566"     # el NAVEGADOR ve las imagenes por localhost
+      S3__Bucket: "inventariopro-imagenes"
+      Cors__Origins: "http://localhost:4200,http://localhost:8080"
+    ports:
+      - "5000:8080"
+    depends_on:
+      db-init:
+        condition: service_completed_successfully   # la base ya tiene tablas y SPs
+      localstack:
+        condition: service_started
+
+  # ------------------------------------------------------- Frontend (Angular)
+  frontend:
+    build: ./frontend
+    image: inventariopro-frontend:1.0
+    container_name: inventariopro-frontend
+    ports:
+      - "8080:80"
+    depends_on:
+      - backend
+
+volumes:
+  sqldata:

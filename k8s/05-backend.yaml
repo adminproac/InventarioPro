@@ -1,0 +1,83 @@
+# =============================================================================
+# Proyecto : InventarioPro
+# Archivo  : k8s/05-backend.yaml
+# Autor    : Jesus Duarte
+# Descripcion: API de .NET en Kubernetes.
+#   - Deployment con 2 replicas (2 Pods iguales): si uno falla, el otro sigue
+#     atendiendo. El Service reparte las peticiones entre los dos.
+#   - readinessProbe / livenessProbe: Kubernetes llama a /api/salud para saber
+#     si el Pod esta listo y si sigue vivo (si no responde, lo reinicia).
+#   - Service NodePort 30500: Swagger en http://localhost:30500/swagger
+#     El Service se llama "backend": es el nombre que usa nginx del frontend.
+#   - La imagen sale de GitHub Container Registry (ghcr.io), el equivalente
+#     gratis de Amazon ECR. imagePullPolicy: Always baja la ultima version.
+# =============================================================================
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: inventariopro
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      containers:
+        - name: backend
+          image: ghcr.io/adminproac/inventariopro-backend:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          env:
+            - name: ASPNETCORE_ENVIRONMENT
+              value: "Development"
+            - name: ConnectionStrings__InventarioDb
+              valueFrom:
+                secretKeyRef:
+                  name: inventariopro-secretos
+                  key: CONNECTION_STRING
+            - name: S3__ServiceUrl
+              value: "http://localstack:4566"
+            - name: S3__PublicUrl
+              value: "http://localhost:30566"
+            - name: S3__Bucket
+              value: "inventariopro-imagenes"
+            - name: Cors__Origins
+              value: "http://localhost:30080,http://localhost:4200"
+          readinessProbe:
+            httpGet:
+              path: /api/salud
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/salud
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              memory: "512Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: inventariopro
+spec:
+  type: NodePort
+  selector:
+    app: backend
+  ports:
+    - port: 8080
+      targetPort: 8080
+      nodePort: 30500
