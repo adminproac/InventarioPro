@@ -35,38 +35,42 @@ spec:
             - containerPort: 8080
           env:
             - name: ASPNETCORE_ENVIRONMENT
-              value: "Development"
+              value: 'Development'
             - name: ConnectionStrings__InventarioDb
               valueFrom:
                 secretKeyRef:
                   name: inventariopro-secretos
                   key: CONNECTION_STRING
             - name: S3__ServiceUrl
-              value: "http://localstack:4566"
+              value: 'http://localstack:4566'
             - name: S3__PublicUrl
-              value: "http://localhost:30566"
+              value: 'http://localhost:30566'
             - name: S3__Bucket
-              value: "inventariopro-imagenes"
+              value: 'inventariopro-imagenes'
             - name: Cors__Origins
-              value: "http://localhost:30080,http://localhost:4200"
+              value: 'http://localhost:30080,http://localhost:4200'
           readinessProbe:
             httpGet:
               path: /api/salud
               port: 8080
-            initialDelaySeconds: 5
+            initialDelaySeconds: 10
             periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
           livenessProbe:
             httpGet:
               path: /api/salud
               port: 8080
-            initialDelaySeconds: 15
-            periodSeconds: 20
-          resources:
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+            resources:
             requests:
-              cpu: "100m"
-              memory: "128Mi"
+              cpu: '100m'
+              memory: '128Mi'
             limits:
-              memory: "512Mi"
+              memory: '512Mi'
 ---
 apiVersion: v1
 kind: Service
