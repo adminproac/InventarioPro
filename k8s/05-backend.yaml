@@ -65,7 +65,7 @@ spec:
             periodSeconds: 30
             timeoutSeconds: 10
             failureThreshold: 5
-            resources:
+          resources:
             requests:
               cpu: '100m'
               memory: '128Mi'
