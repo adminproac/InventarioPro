@@ -11,9 +11,9 @@
 //   DELETE /api/productos/{id}         -> elimina
 //   POST   /api/productos/{id}/imagen  -> sube una foto a S3 y guarda la URL
 //
-// S3 es el servicio de AWS para guardar archivos. En la PC usamos LocalStack,
-// que "imita" S3 gratis. El codigo es EXACTAMENTE el mismo que para AWS real;
-// solo cambia la URL del servicio (variable S3__ServiceUrl).
+// S3 es el servicio de AWS para guardar archivos. En la PC usamos Floci,
+// que imita S3 gratis (sin cuenta ni token). El codigo es el mismo que para
+// AWS real; solo cambia la URL del servicio (variable S3__ServiceUrl).
 // =============================================================================
 using System.Data;
 using Amazon.S3;

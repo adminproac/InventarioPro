@@ -14,12 +14,12 @@ Esta guía explica qué se hizo para desplegar InventarioPro en Kubernetes, en o
 | **Cluster** | Conjunto de máquinas que administra Kubernetes. | Una sola máquina: tu PC (Docker Desktop). |
 | **Nodo (Node)** | Una máquina del cluster donde corren los contenedores. | `docker-desktop` |
 | **Namespace** | Una "carpeta" para separar aplicaciones dentro del cluster. | `inventariopro` |
-| **Pod** | Uno o más contenedores que corren juntos. Es la unidad más pequeña. | Un pod por cada copia de sqlserver, backend, frontend, localstack. |
-| **Deployment** | Regla que dice "mantén siempre N pods de esta imagen". Si uno se cae, crea otro. | sqlserver (1), localstack (1), backend (2), frontend (2). |
-| **Service** | Nombre y dirección fija para llegar a un grupo de pods. | `sqlserver`, `backend`, `frontend`, `localstack`. |
-| **Job** | Tarea que corre una vez hasta terminar. | `db-init`: crea tablas, procedimientos y datos. |
+| **Pod** | Uno o más contenedores que corren juntos. Es la unidad más pequeña. | Un pod por cada copia de sqlserver, backend, frontend, floci. |
+| **Deployment** | Regla que dice "mantén siempre N pods de esta imagen". Si uno se cae, crea otro. | sqlserver (1), floci (1), backend (2), frontend (2). |
+| **Service** | Nombre y dirección fija para llegar a un grupo de pods. | `sqlserver`, `backend`, `frontend`, `floci`. |
+| **Job** | Tarea que corre una vez hasta terminar. | `db-init`: crea tablas, procedimientos y datos. `s3-init`: crea el bucket en Floci. |
 | **Secret** | Lugar para guardar datos sensibles (contraseñas). | `inventariopro-secretos`: la contraseña de `sa`. |
-| **ConfigMap** | Archivos o configuración no sensible. | `localstack-init`: script que crea el bucket S3. |
+| **ConfigMap** | Archivos o configuración no sensible. | `floci-init`: script que crea el bucket S3. |
 | **PersistentVolumeClaim (PVC)** | Pedido de disco que no se borra cuando el pod se reinicia. | `sqlserver-datos`: los archivos de la base de datos. |
 
 ---
@@ -83,9 +83,10 @@ persistentvolumeclaim/sqlserver-datos created
 deployment.apps/sqlserver created
 service/sqlserver created
 job.batch/db-init created
-configmap/localstack-init created
-deployment.apps/localstack created
-service/localstack created
+configmap/floci-init created
+deployment.apps/floci created
+service/floci created
+job.batch/s3-init created
 deployment.apps/backend created
 service/backend created
 deployment.apps/frontend created
@@ -102,11 +103,11 @@ service/frontend created
 | `01-secret.yaml` | Secret | Guarda la contraseña de `sa` (solo demo). Backend, SQL Server y db-init la leen de aquí. |
 | `02-sqlserver.yaml` | PVC + Deployment + Service (ClusterIP) | SQL Server 2022 con disco persistente. El Service es **ClusterIP**: solo se puede llegar desde dentro del cluster (más seguro). |
 | `03-db-init-job.yaml` | Job | Espera a SQL Server y ejecuta los scripts 01 a 04 (base, tablas, procedimientos, datos de ejemplo). Termina en estado **Completed**. |
-| `04-localstack.yaml` | ConfigMap + Deployment + Service | AWS simulado (S3). El ConfigMap tiene el script que crea el bucket de imágenes. |
+| `04-floci.yaml` | ConfigMap + Deployment + Service + Job | Floci (S3 simulado, sin cuenta ni token). El Job `s3-init` corre el AWS CLI y crea el bucket de imágenes. |
 | `05-backend.yaml` | Deployment (2 réplicas) + Service (NodePort 30500) | La API en C#. Dos copias para alta disponibilidad: si una cae, la otra sigue atendiendo. |
 | `06-frontend.yaml` | Deployment (2 réplicas) + Service (NodePort 30080) | Angular servido por nginx; nginx pasa las rutas `/api` al Service `backend`. |
 
-**¿Cómo se encuentran entre sí?** Por el nombre del Service. El backend se conecta a `sqlserver:1433` y a `localstack:4566`; el frontend envía `/api` a `backend:8080`. Kubernetes tiene un DNS interno que traduce esos nombres a la IP correcta.
+**¿Cómo se encuentran entre sí?** Por el nombre del Service. El backend se conecta a `sqlserver:1433` y a `floci:4566`; el frontend envía `/api` a `backend:8080`. Kubernetes tiene un DNS interno que traduce esos nombres a la IP correcta.
 
 **NodePort vs ClusterIP:** NodePort abre un puerto (30000-32767) en tu PC para entrar desde el navegador. ClusterIP solo existe dentro del cluster.
 
@@ -118,15 +119,16 @@ service/frontend created
 pod/backend-...      1/1 Running     (2 copias)
 pod/frontend-...     1/1 Running     (2 copias)
 pod/sqlserver-...    1/1 Running
-pod/localstack-...   1/1 Running
+pod/floci-...        1/1 Running
 pod/db-init-...      0/1 Completed   (terminó bien: la base está lista)
+pod/s3-init-...      0/1 Completed   (terminó bien: el bucket existe)
 ```
 
 | Qué | Dirección |
 |---|---|
 | Aplicación | http://localhost:30080 |
 | Swagger (API) | http://localhost:30500/swagger |
-| LocalStack | http://localhost:30566 |
+| Floci (S3) | http://localhost:30566 |
 | SQL Server | solo dentro del cluster (ver sección 8) |
 
 Pruebas hechas: la página respondió 200, y `/api/categorias` y `/api/productos` devolvieron datos a través del frontend.

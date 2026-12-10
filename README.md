@@ -11,14 +11,14 @@
 **Sistema de inventario y pedidos** full stack, hecho por **Jesus Duarte**.
 Permite administrar categorías, proveedores, productos (con foto), clientes y
 órdenes de compra. Todo corre **gratis en tu PC** con Docker, Kubernetes y un
-AWS simulado (LocalStack).
+AWS simulado (Floci).
 
 | Capa | Tecnología |
 |---|---|
 | Frontend | Angular 22 (componentes *standalone*, *signals*) + Bootstrap 5 |
 | Backend | C# · ASP.NET Core Web API (.NET 10 LTS) · Dapper · Swagger |
 | Base de datos | SQL Server 2022 Express · tablas con PK/FK · procedimientos almacenados |
-| Archivos | Amazon S3 (simulado con LocalStack) · AWSSDK.S3 |
+| Archivos | Amazon S3 (simulado con Floci) · AWSSDK.S3 |
 | Contenedores | Docker · Docker Compose · imágenes *multi-stage* |
 | Orquestación | Kubernetes (Docker Desktop) · Deployments, Services, PVC, Secret, Job |
 | CI/CD | GitHub Actions · imágenes en GitHub Container Registry (`ghcr.io`, equivalente a Amazon ECR) |
@@ -36,7 +36,7 @@ show end-to-end skills:
 - **Frontend:** Angular 22 standalone components, signals, template-driven forms, Bootstrap 5, one service per entity.
 - **Backend:** ASP.NET Core Web API (.NET 10, C#) with REST controllers, Dapper, Swagger/OpenAPI, CORS, centralized SQL error handling.
 - **Database:** SQL Server with 6 normalized tables, primary/foreign keys, CHECK/UNIQUE constraints, a computed column, and **32 stored procedures** for all CRUD. Business rules (stock control, order totals) are handled in transactions.
-- **Cloud:** product images are uploaded to **Amazon S3** using the AWS SDK. Locally I use LocalStack; going to real AWS only takes a config change.
+- **Cloud:** product images are uploaded to **Amazon S3** using the AWS SDK. Locally I use [Floci](https://floci.io/aws/), a free MIT-licensed emulator on port 4566; going to real AWS only takes a config change.
 - **DevOps:** Dockerfiles (multi-stage), a one-command `docker compose up --build`, and Kubernetes manifests (Deployments with 2 replicas, Services, PVC, Secret, init Job, health probes).
 - **CI/CD:** GitHub Actions builds the images on every push and publishes them to GitHub Container Registry (`ghcr.io`). Kubernetes pulls those images, the same way a company would use Amazon ECR and Amazon EKS.
 
@@ -51,7 +51,7 @@ flowchart LR
     N[Navegador] -->|http://localhost:8080| FE["Frontend<br/>Angular + Bootstrap<br/>(nginx)"]
     FE -->|/api/... proxy| BE["Backend<br/>ASP.NET Core Web API<br/>(C# + Dapper)"]
     BE -->|EXEC usp_...| DB[("SQL Server 2022<br/>InventarioPro")]
-    BE -->|PutObject| S3[("LocalStack<br/>S3: inventariopro-imagenes")]
+    BE -->|PutObject| S3[("Floci<br/>S3: inventariopro-imagenes")]
     N -->|ver imagenes| S3
     INIT["db-init<br/>(sqlcmd)"] -->|01..04.sql| DB
 ```
@@ -87,7 +87,7 @@ InventarioPro/
 │   ├── nginx.conf            # sirve Angular y hace proxy de /api
 │   └── Dockerfile
 ├── k8s/                      # manifiestos de Kubernetes (00..06); imágenes de ghcr.io
-├── aws/                      # LocalStack, script del bucket, Terraform opcional
+├── aws/                      # Floci, script del bucket, Terraform opcional
 ├── .github/workflows/ci-cd.yml  # pipeline: construye y sube las imágenes a GHCR
 └── docs/
     ├── GUIA-DE-ESTUDIO.md           # cómo funciona todo + preguntas de entrevista
@@ -100,11 +100,72 @@ InventarioPro/
 |---|---|---|
 | Aplicación (Angular) | http://localhost:8080 | http://localhost:30080 |
 | API + Swagger | http://localhost:5000/swagger | http://localhost:30500/swagger |
-| LocalStack (S3) | http://localhost:4566 | http://localhost:30566 |
+| Floci (S3) | http://localhost:4566 | http://localhost:30566 |
 | SQL Server | `localhost,1433` (usuario `sa`) | solo dentro del cluster (ver *port-forward*) |
 
 Contraseña DEMO de `sa`: `Demo_InventarioPro_2026` (archivo `.env`).
 **Es solo para la demo local**; en producción iría en un gestor de secretos.
+
+---
+
+## AWS local con Floci
+
+**Floci** ([floci.io/aws](https://floci.io/aws/), código en
+[floci-io/floci](https://github.com/floci-io/floci)) es un emulador de AWS con
+licencia MIT. En este proyecto imita **Amazon S3** dentro de tu computadora:
+escucha en el puerto **4566** y acepta las credenciales de prueba `test` / `test`.
+
+**Por qué reemplazó a LocalStack.** El proyecto usaba LocalStack Community para
+no pagar AWS. Desde marzo de 2026 esa imagen pide una cuenta y la variable
+`LOCALSTACK_AUTH_TOKEN`. Floci es el reemplazo directo, gratis y sin registro:
+misma API, mismo puerto y las mismas variables de entorno que ya entendía
+LocalStack. La imagen del contenedor es `floci/floci:latest`.
+
+`docker compose up` levanta el servicio `floci`. Enseguida el contenedor de un
+solo uso `s3-init` (imagen `amazon/aws-cli`) ejecuta `aws/init-s3.sh` y crea el
+bucket `inventariopro-imagenes`. La API, dentro de Docker, habla con
+`http://floci:4566`. El navegador abre las fotos en `http://localhost:4566`.
+
+### Usar el AWS CLI contra Floci
+
+Con el stack en marcha no hace falta instalar Floci aparte. Estas variables
+evitan que el comando se vaya a la nube real (las llaves `test` no son de AWS):
+
+```bash
+export AWS_ACCESS_KEY_ID=test
+export AWS_SECRET_ACCESS_KEY=test
+export AWS_DEFAULT_REGION=us-east-1
+export AWS_REQUEST_CHECKSUM_CALCULATION=when_required
+export AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
+```
+
+Listar el bucket de la aplicación y subir un archivo de prueba:
+
+```bash
+aws --endpoint-url http://localhost:4566 s3 ls
+aws --endpoint-url http://localhost:4566 s3 ls s3://inventariopro-imagenes --recursive
+aws --endpoint-url http://localhost:4566 s3 cp ./foto.jpg s3://inventariopro-imagenes/prueba.jpg
+aws --endpoint-url http://localhost:4566 s3 rm s3://inventariopro-imagenes/prueba.jpg
+```
+
+En macOS también puedes instalar el CLI de Floci y apuntar el `aws` normal al
+emulador, sin repetir `--endpoint-url` en cada comando:
+
+```bash
+brew install floci-io/floci/floci
+floci start
+eval $(floci env)
+aws s3 ls
+aws s3 ls s3://inventariopro-imagenes --recursive
+```
+
+`floci start` levanta el emulador en tu Mac y `eval $(floci env)` exporta el
+endpoint, la región y las credenciales de prueba. Para InventarioPro no hace
+falta ese camino: Docker Compose ya publica Floci en
+http://localhost:4566. Si usas `floci start` a la vez que Compose, los dos
+quieren el puerto 4566; deja solo uno encendido.
+
+En Windows, el script `aws/crear-bucket.ps1` hace el mismo `aws --endpoint-url`.
 
 ---
 
@@ -227,7 +288,7 @@ kubectl delete namespace inventariopro
 
 ```powershell
 cd C:\Personal\Boss\InventarioPro
-docker compose up -d sqlserver db-init localstack
+docker compose up -d sqlserver db-init floci s3-init
 ```
 
 En otra ventana (API en http://localhost:5000/swagger):
@@ -255,8 +316,8 @@ npm start
 | `sqlserver` se cae al arrancar | Dale más RAM a Docker Desktop (Settings → Resources) y revisa: `docker compose logs sqlserver` |
 | `db-init` falla | `docker compose logs db-init`. Si dice login failed, la contraseña de `.env` no cumple la política de SQL Server. Para empezar de cero: `docker compose down -v` |
 | La API responde 500 | `docker compose logs backend` |
-| No se ven las imágenes | Revisa que LocalStack esté arriba: `docker compose logs localstack` y prueba http://localhost:4566/_localstack/health |
-| `localstack` dice "auth token" | Usa la imagen fija `localstack/localstack:4.4.0` (ya configurada). |
+| No se ven las imágenes | Revisa que Floci esté arriba: `docker compose logs floci` y prueba http://localhost:4566/_floci/health |
+| El bucket no existe | `docker compose logs s3-init`. Para crearlo de nuevo: `docker compose up --force-recreate s3-init`. La API también lo crea al subir la primera imagen. |
 | Kubernetes: `ErrImageNeverPull` o `ImagePullBackOff` | Las imágenes de `ghcr.io` siguen privadas o el pipeline no ha terminado. Espera el chulito verde en https://github.com/adminproac/InventarioPro/actions y haz público cada paquete (solo la primera vez): https://github.com/users/adminproac/packages/container/inventariopro-frontend/settings (igual para `-backend` y `-database`). Luego `kubectl rollout restart deployment/frontend -n inventariopro` y lo mismo con `deployment/backend`. Detalle en `docs/GIT-CICD-PASO-A-PASO.md`. |
 | Kubernetes: ver errores de un Pod | `kubectl get pods -n inventariopro` y `kubectl logs -n inventariopro deploy/backend` |
 | Kubernetes: `db-init` en error | `kubectl logs -n inventariopro job/db-init` (normalmente solo esperaba a SQL Server; se reintenta solo) |

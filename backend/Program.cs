@@ -43,7 +43,7 @@ builder.Services.AddCors(opciones =>
 // ConexionDb: una sola instancia para toda la app (Singleton).
 builder.Services.AddSingleton<ConexionDb>();
 
-// Cliente de Amazon S3. Si S3:ServiceUrl tiene valor (LocalStack), se usa esa URL.
+// Cliente de Amazon S3. Si S3:ServiceUrl tiene valor (Floci en local), se usa esa URL.
 // Si esta vacio, se conecta al S3 real de AWS en la region indicada.
 var s3 = builder.Configuration.GetSection("S3");
 builder.Services.AddSingleton<IAmazonS3>(_ =>
@@ -51,20 +51,20 @@ builder.Services.AddSingleton<IAmazonS3>(_ =>
     var region = s3["Region"] ?? "us-east-1";
     var config = new AmazonS3Config
     {
-        ForcePathStyle = true,            // URL tipo http://host/bucket/archivo (LocalStack lo necesita)
+        ForcePathStyle = true,            // URL tipo http://host/bucket/archivo (Floci lo necesita)
         AuthenticationRegion = region,
-        // Solo calcula checksums cuando S3 los exige (mas compatible con LocalStack).
+        // Solo calcula checksums cuando S3 los exige (mas compatible con Floci).
         RequestChecksumCalculation = RequestChecksumCalculation.WHEN_REQUIRED,
         ResponseChecksumValidation = ResponseChecksumValidation.WHEN_REQUIRED
     };
 
     var serviceUrl = s3["ServiceUrl"];
     if (!string.IsNullOrEmpty(serviceUrl))
-        config.ServiceURL = serviceUrl;                          // LocalStack
+        config.ServiceURL = serviceUrl;                          // Floci (o cualquier S3 compatible)
     else
         config.RegionEndpoint = RegionEndpoint.GetBySystemName(region); // AWS real
 
-    // LocalStack acepta cualquier llave ("test"/"test"). En AWS real se usarian
+    // Floci acepta cualquier llave ("test"/"test"). En AWS real se usarian
     // credenciales de un rol IAM, nunca escritas en el codigo.
     var credenciales = new BasicAWSCredentials(s3["AccessKey"] ?? "test", s3["SecretKey"] ?? "test");
     return new AmazonS3Client(credenciales, config);

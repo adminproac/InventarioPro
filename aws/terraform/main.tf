@@ -4,7 +4,7 @@
 # Autor        : Jesus Duarte
 # Fecha        : 2026-12-01
 # Descripcion  : (Opcional) Infraestructura como codigo (IaC) con Terraform.
-#                Crea el bucket de S3 en LocalStack. Con quitar el bloque
+#                Crea el bucket de S3 en Floci. Con quitar el bloque
 #                "endpoints" y usar credenciales reales, el MISMO archivo
 #                crearia el bucket en AWS de verdad.
 # Uso (desde la carpeta aws/terraform):
@@ -21,10 +21,10 @@ terraform {
   }
 }
 
-# Proveedor AWS apuntando a LocalStack (gratis, en la PC).
+# Proveedor AWS apuntando a Floci (gratis, en la PC, puerto 4566).
 provider "aws" {
   region                      = "us-east-1"
-  access_key                  = "test"   # llaves falsas, solo LocalStack
+  access_key                  = "test"   # llaves falsas, solo Floci
   secret_key                  = "test"
   skip_credentials_validation = true
   skip_metadata_api_check     = true
