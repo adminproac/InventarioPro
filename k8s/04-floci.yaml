@@ -77,6 +77,10 @@ spec:
               value: "us-east-1"
             - name: FLOCI_HOSTNAME
               value: "floci"
+            # Sin socket de Docker, Floci reintenta unix://localhost:2375
+            # cada 5 s. 0 apaga esa sonda. Esta app solo usa S3.
+            - name: FLOCI_DOCKER_BREAKER_FAILURE_THRESHOLD
+              value: "0"
           readinessProbe:
             httpGet:
               path: /_floci/health

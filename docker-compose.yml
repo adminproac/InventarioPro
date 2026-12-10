@@ -65,6 +65,10 @@ services:
       AWS_DEFAULT_REGION: "us-east-1"
       # Hostname que Floci escribe en las URLs de la red interna de Compose.
       FLOCI_HOSTNAME: "floci"
+      # Sin el socket de Docker, Floci (solo lo usamos para S3) reintenta
+      # unix://localhost:2375 cada 5 s. 0 apaga esa sonda. Documentado en
+      # https://floci.io/floci/configuration/docker/
+      FLOCI_DOCKER_BREAKER_FAILURE_THRESHOLD: "0"
     ports:
       - "4566:4566"
     healthcheck:
