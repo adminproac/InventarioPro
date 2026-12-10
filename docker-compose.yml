@@ -9,7 +9,8 @@
 # Servicios (contenedores) y puertos en su PC:
 #   sqlserver  -> SQL Server 2022 Express        localhost:1433
 #   db-init    -> corre los scripts .sql y termina (no tiene puerto)
-#   localstack -> AWS simulado (S3)              http://localhost:4566
+#   floci      -> AWS simulado (S3) con Floci    http://localhost:4566
+#   s3-init    -> crea el bucket y termina (no tiene puerto)
 #   backend    -> API ASP.NET Core + Swagger     http://localhost:5000/swagger
 #   frontend   -> Angular servido por nginx      http://localhost:8080
 #
@@ -53,20 +54,47 @@ services:
         condition: service_healthy             # espera a que SQL Server este listo
     restart: "no"                              # corre una vez y termina
 
-  # ------------------------------------------------------- AWS local (LocalStack)
-  localstack:
-    # Version 4.4.0 fija: es gratis y no pide cuenta ni token.
-    # (Las versiones nuevas "latest" exigen un LOCALSTACK_AUTH_TOKEN.)
-    image: localstack/localstack:4.4.0
-    container_name: inventariopro-localstack
+  # ----------------------------------------------------------- AWS local (Floci)
+  # Floci (https://floci.io) reemplaza a LocalStack: misma API de AWS, puerto
+  # 4566 y credenciales test/test, sin cuenta ni LOCALSTACK_AUTH_TOKEN.
+  # La imagen ya trae HEALTHCHECK (/usr/local/bin/healthcheck.sh).
+  floci:
+    image: floci/floci:latest
+    container_name: inventariopro-floci
     environment:
-      SERVICES: "s3"                           # solo necesitamos S3
       AWS_DEFAULT_REGION: "us-east-1"
+      # Hostname que Floci escribe en las URLs de la red interna de Compose.
+      FLOCI_HOSTNAME: "floci"
     ports:
       - "4566:4566"
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/healthcheck.sh"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 15s
+
+  # El hook /etc/localstack/init y el comando awslocal son de LocalStack.
+  # floci/floci:latest no incluye el AWS CLI, asi que este contenedor de un
+  # solo uso crea el bucket con --endpoint-url.
+  s3-init:
+    image: amazon/aws-cli:latest
+    container_name: inventariopro-s3-init
+    environment:
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_ENDPOINT_URL: http://floci:4566
+      # El CLI nuevo manda checksums que un emulador no siempre pide.
+      AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+      AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
     volumes:
-      # Script que crea el bucket cuando LocalStack termina de arrancar
-      - ./aws/init-s3.sh:/etc/localstack/init/ready.d/init-s3.sh
+      - ./aws/init-s3.sh:/init-s3.sh:ro
+    entrypoint: ["sh", "/init-s3.sh"]
+    depends_on:
+      floci:
+        condition: service_healthy
+    restart: "no"                              # corre una vez y termina
 
   # ----------------------------------------------------------- API (C# .NET 10)
   backend:
@@ -77,7 +105,7 @@ services:
       ASPNETCORE_ENVIRONMENT: "Development"
       # Doble guion bajo (__) = seccion de appsettings.json (ConnectionStrings:InventarioDb)
       ConnectionStrings__InventarioDb: "Server=sqlserver,1433;Database=InventarioPro;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True"
-      S3__ServiceUrl: "http://localstack:4566"   # la API habla con LocalStack por la red interna
+      S3__ServiceUrl: "http://floci:4566"        # la API habla con Floci por la red interna
       S3__PublicUrl: "http://localhost:4566"     # el NAVEGADOR ve las imagenes por localhost
       S3__Bucket: "inventariopro-imagenes"
       Cors__Origins: "http://localhost:4200,http://localhost:8080"
@@ -86,8 +114,8 @@ services:
     depends_on:
       db-init:
         condition: service_completed_successfully   # la base ya tiene tablas y SPs
-      localstack:
-        condition: service_started
+      s3-init:
+        condition: service_completed_successfully   # el bucket de imagenes ya existe
 
   # ------------------------------------------------------- Frontend (Angular)
   frontend:

@@ -6,7 +6,7 @@
  * Descripcion: Pagina del CRUD de Productos con subida de imagen.
  *   - Carga 3 listas: productos, categorias y proveedores (para los <select>).
  *   - Al guardar: 1) crea o actualiza el producto y 2) si el usuario eligio
- *     una imagen, la sube a S3 (LocalStack) con el Id del producto.
+ *     una imagen, la sube a S3 (Floci) con el Id del producto.
  */
 import { Component, ElementRef, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { CurrencyPipe } from '@angular/common';

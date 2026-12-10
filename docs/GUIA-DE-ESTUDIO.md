@@ -18,7 +18,7 @@ entrevista** (español e inglés) y un **pitch de 2 minutos**.
 4. [Procedimientos almacenados](#4-procedimientos-almacenados)
 5. [Backend en C#](#5-backend-en-c)
 6. [Frontend en Angular](#6-frontend-en-angular)
-7. [Imágenes en S3 con LocalStack](#7-imágenes-en-s3-con-localstack)
+7. [Imágenes en S3 con Floci](#7-imágenes-en-s3-con-floci)
 8. [Docker y Docker Compose](#8-docker-y-docker-compose)
 9. [Kubernetes](#9-kubernetes)
 10. [Docker vs Kubernetes](#10-docker-vs-kubernetes)
@@ -337,20 +337,24 @@ Conceptos:
 
 ---
 
-## 7. Imágenes en S3 con LocalStack
+## 7. Imágenes en S3 con Floci
 
 - **S3** guarda archivos (objetos) en **buckets**. La base de datos guarda solo
   la **URL** de la imagen → la base no crece con archivos pesados.
-- **LocalStack** simula AWS en un contenedor. Uso la versión **4.4.0** porque
-  es gratis y no pide token.
-- El código usa el **SDK oficial** `AWSSDK.S3`. Para LocalStack configuro
-  `ServiceURL = http://localstack:4566` y `ForcePathStyle = true`
+- **Floci** simula AWS en un contenedor (licencia MIT, imagen
+  `floci/floci:latest`). Reemplazó a LocalStack: desde marzo de 2026 la imagen
+  comunitaria de LocalStack pide cuenta y `LOCALSTACK_AUTH_TOKEN`. Floci
+  escucha en el mismo puerto **4566**, acepta `test` / `test` y no pide token.
+- El código usa el **SDK oficial** `AWSSDK.S3`. Para Floci configuro
+  `ServiceURL = http://floci:4566` y `ForcePathStyle = true`
   (URL tipo `http://host/bucket/archivo`). En AWS real dejo `ServiceUrl`
   vacío y uso la región → **el mismo código**.
-- Hay dos URLs: `S3__ServiceUrl` (la API llega a LocalStack por la red interna
+- Hay dos URLs: `S3__ServiceUrl` (la API llega a Floci por la red interna
   de Docker) y `S3__PublicUrl` (el navegador ve la imagen en `localhost:4566`).
-- El bucket se crea con `aws/init-s3.sh` (LocalStack lo corre al arrancar) y,
-  por si acaso, la API lo crea si no existe.
+- El bucket lo crea `aws/init-s3.sh` en el contenedor de un solo uso `s3-init`
+  (`amazon/aws-cli` con `--endpoint-url`). El hook `awslocal` de LocalStack no
+  existe en la imagen `latest` de Floci. Por si acaso, la API también crea el
+  bucket si no existe.
 - Detalles del despliegue real (ECR, EKS/ECS, RDS, IAM) en `aws/README.md`.
 
 ---
@@ -364,10 +368,12 @@ Conceptos:
   ASP.NET / nginx) → imagen final más pequeña y segura.
 - **Cache de capas**: copio primero `*.csproj` / `package.json` y restauro
   paquetes; si solo cambia el código, Docker no vuelve a descargar paquetes.
-- **docker-compose.yml**: define 5 servicios, la red y el volumen:
+- **docker-compose.yml**: define 6 servicios, la red y el volumen:
   - `sqlserver` con **healthcheck** (`SELECT 1`) y volumen `sqldata` (datos persistentes).
   - `db-init` espera `service_healthy`, corre los scripts y termina.
-  - `backend` espera `service_completed_successfully` de `db-init`.
+  - `floci` publica el puerto 4566 y usa el healthcheck de la imagen.
+  - `s3-init` espera a que Floci esté healthy, crea el bucket y termina.
+  - `backend` espera `service_completed_successfully` de `db-init` y de `s3-init`.
   - `frontend` (nginx) depende del backend.
   - Los contenedores se llaman por **nombre de servicio** (DNS interno):
     el backend usa `Server=sqlserver,1433`, no `localhost`.
@@ -388,8 +394,8 @@ Carpeta: `k8s/` (archivos numerados para aplicarlos en orden).
 | PVC | `02-sqlserver.yaml` | 2 GB de disco que sobreviven reinicios del Pod. |
 | Deployment | `02`, `04`, `05`, `06` | Crea y vigila Pods; si uno muere, crea otro. |
 | Service | `02`, `04`, `05`, `06` | Nombre DNS fijo + balanceo entre Pods. |
-| Job | `03-db-init-job.yaml` | Corre los scripts SQL una vez. |
-| ConfigMap | `04-localstack.yaml` | Script que crea el bucket. |
+| Job | `03-db-init-job.yaml`, `04-floci.yaml` | Corre los scripts SQL una vez; `s3-init` crea el bucket. |
+| ConfigMap | `04-floci.yaml` | Script `init-s3.sh` que crea el bucket en Floci. |
 
 Conceptos:
 
@@ -437,7 +443,7 @@ decide dónde y cuántas copias corren, y las mantiene vivas."*
 - **SQL Server Express**: gratis, relacional, el estándar en empresas .NET.
 - **Docker**: "funciona en mi máquina" = funciona en todas.
 - **Kubernetes**: el estándar para producción; Docker Desktop lo trae gratis.
-- **LocalStack**: practicar AWS sin tarjeta de crédito ni costos.
+- **Floci**: practicar AWS sin tarjeta de crédito, sin cuenta y sin token. Reemplaza a LocalStack.
 
 ---
 
@@ -537,9 +543,9 @@ decide dónde y cuántas copias corren, y las mantiene vivas."*
 - ES: Angular envía un FormData; la API valida tipo y tamaño, sube el archivo a S3 con PutObject y guarda la URL en la tabla con un procedimiento.
 - EN: Angular sends FormData; the API validates type and size, uploads the file to S3 with PutObject, and saves the URL in the table through a stored procedure.
 
-**21. ¿Qué es LocalStack y cómo pasarías a AWS real? / What is LocalStack and how would you move to real AWS?**
-- ES: Emula AWS en un contenedor. Para AWS real dejo vacía la ServiceUrl, uso un rol IAM, subo las imágenes a ECR, corro los contenedores en EKS o ECS y la base en RDS.
-- EN: It emulates AWS in a container. For real AWS I leave ServiceUrl empty, use an IAM role, push images to ECR, run containers on EKS or ECS, and the database on RDS.
+**21. ¿Qué es Floci y cómo pasarías a AWS real? / What is Floci and how would you move to real AWS?**
+- ES: Emula AWS en un contenedor (licencia MIT, puerto 4566, credenciales test/test, sin token). Reemplazó a LocalStack cuando la imagen comunitaria empezó a pedir cuenta. Para AWS real dejo vacía la ServiceUrl, uso un rol IAM, subo las imágenes a ECR, corro los contenedores en EKS o ECS y la base en RDS.
+- EN: It emulates AWS in a container (MIT license, port 4566, test/test credentials, no token). It replaced LocalStack when the community image started requiring an account. For real AWS I leave ServiceUrl empty, use an IAM role, push images to ECR, run containers on EKS or ECS, and the database on RDS.
 
 **22. ¿Qué es un Dockerfile multi-stage? / What is a multi-stage Dockerfile?**
 - ES: Usa una imagen grande para compilar y copia solo el resultado a una imagen pequeña de ejecución. La imagen final es más liviana y segura.
@@ -550,8 +556,8 @@ decide dónde y cuántas copias corren, y las mantiene vivas."*
 - EN: The image is the template; the container is that template running.
 
 **24. ¿Cómo sabe Compose el orden de arranque? / How does Compose know the startup order?**
-- ES: Con depends_on y condiciones: db-init espera a que SQL Server esté healthy y el backend espera a que db-init termine bien.
-- EN: With depends_on and conditions: db-init waits until SQL Server is healthy, and the backend waits until db-init completes successfully.
+- ES: Con depends_on y condiciones: db-init espera a que SQL Server esté healthy, s3-init espera a Floci, y el backend espera a que db-init y s3-init terminen bien.
+- EN: With depends_on and conditions: db-init waits until SQL Server is healthy, s3-init waits for Floci, and the backend waits until db-init and s3-init complete successfully.
 
 **25. ¿Qué es un Pod, un Deployment y un Service? / What are a Pod, a Deployment, and a Service?**
 - ES: El Pod corre los contenedores; el Deployment mantiene el número de Pods deseado; el Service da un nombre fijo y reparte el tráfico entre los Pods.
@@ -602,7 +608,7 @@ decide dónde y cuántas copias corren, y las mantiene vivas."*
 > fails, the whole order rolls back, so the data always stays consistent.
 >
 > Product images are uploaded to Amazon S3 with the AWS SDK. Locally I use
-> LocalStack, so it costs nothing, and moving to real AWS is just a
+> Floci, a free emulator, so it costs nothing, and moving to real AWS is just a
 > configuration change.
 >
 > Everything is containerized with multi-stage Dockerfiles. One command,
@@ -635,7 +641,7 @@ decide dónde y cuántas copias corren, y las mantiene vivas."*
 > se deshace toda la orden y los datos siempre quedan consistentes.
 >
 > Las imágenes de los productos se suben a Amazon S3 con el SDK de AWS. En mi
-> PC uso LocalStack, que es gratis, y pasar a AWS real es solo un cambio de configuración.
+> PC uso Floci, que es gratis y no pide cuenta, y pasar a AWS real es solo un cambio de configuración.
 >
 > Todo está en contenedores con Dockerfiles multi-stage. Con un solo comando,
 > docker compose up, arranca SQL Server, se crea la base y corren la API y el
