@@ -42,7 +42,7 @@ spec:
                   name: inventariopro-secretos
                   key: CONNECTION_STRING
             - name: S3__ServiceUrl
-              value: 'http://localstack:4566'
+              value: 'http://floci:4566'
             - name: S3__PublicUrl
               value: 'http://localhost:30566'
             - name: S3__Bucket

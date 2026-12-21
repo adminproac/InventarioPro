@@ -76,7 +76,7 @@ GO
    - FK_Producto_Proveedor : cada producto tiene UN proveedor.
    - CK_Producto_Precio    : el precio no puede ser negativo.
    - CK_Producto_Stock     : el stock (unidades disponibles) no puede ser negativo.
-   - ImagenUrl             : direccion de la foto guardada en S3 (LocalStack).
+   - ImagenUrl             : direccion de la foto guardada en S3 (Floci en local).
    ----------------------------------------------------------------------------- */
 IF OBJECT_ID(N'dbo.Producto', N'U') IS NULL
 BEGIN
