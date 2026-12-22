@@ -1,0 +1,102 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: floci-init
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: floci
+    {{- include "inventariopro.commonLabels" . | nindent 4 }}
+data:
+  init-s3.sh: |
+    #!/bin/sh
+    set -eu
+
+    BUCKET="${BUCKET:-{{ .Values.floci.bucket }}}"
+    ENDPOINT="${AWS_ENDPOINT_URL:-http://localhost:4566}"
+
+    echo "Esperando a Floci en ${ENDPOINT} ..."
+    intento=0
+    until aws --endpoint-url "$ENDPOINT" s3 ls >/dev/null 2>&1; do
+      intento=$((intento + 1))
+      if [ "$intento" -gt 90 ]; then
+        echo "Floci no respondio en ${ENDPOINT}."
+        exit 1
+      fi
+      echo "Floci aun no esta listo (${intento}). Reintento en 2s..."
+      sleep 2
+    done
+
+    echo "Creando bucket s3://${BUCKET} ..."
+    if aws --endpoint-url "$ENDPOINT" s3 mb "s3://${BUCKET}" 2>/tmp/s3-mb.err; then
+      echo "Bucket creado."
+    else
+      if grep -q -E 'BucketAlreadyOwnedByYou|BucketAlreadyExists' /tmp/s3-mb.err; then
+        echo "El bucket ya existe."
+      else
+        cat /tmp/s3-mb.err
+        exit 1
+      fi
+    fi
+
+    aws --endpoint-url "$ENDPOINT" s3 ls
+    echo "Bucket s3://${BUCKET} listo."
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: floci
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: floci
+    {{- include "inventariopro.commonLabels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.floci.replicas }}
+  selector:
+    matchLabels:
+      app: floci
+  template:
+    metadata:
+      labels:
+        app: floci
+    spec:
+      containers:
+        - name: floci
+          image: {{ .Values.floci.image }}
+          ports:
+            - containerPort: 4566
+          env:
+            - name: AWS_DEFAULT_REGION
+              value: {{ .Values.floci.region | quote }}
+            - name: FLOCI_HOSTNAME
+              value: "floci"
+            - name: FLOCI_DOCKER_BREAKER_FAILURE_THRESHOLD
+              value: "0"
+          readinessProbe:
+            httpGet:
+              path: /_floci/health
+              port: 4566
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /_floci/health
+              port: 4566
+            initialDelaySeconds: 20
+            periodSeconds: 20
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: floci
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: floci
+    {{- include "inventariopro.commonLabels" . | nindent 4 }}
+spec:
+  type: {{ .Values.floci.service.type }}
+  selector:
+    app: floci
+  ports:
+    - port: {{ .Values.floci.service.port }}
+      targetPort: 4566
+      nodePort: {{ .Values.floci.service.nodePort }}

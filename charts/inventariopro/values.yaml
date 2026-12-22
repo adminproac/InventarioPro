@@ -1,0 +1,65 @@
+namespace: inventariopro
+
+secret:
+  create: false
+  existingSecret: inventariopro-secretos
+
+initJobs:
+  enabled: false
+
+sqlserver:
+  replicas: 1
+  image: mcr.microsoft.com/mssql/server:2022-latest
+  pid: Express
+  timezone: America/New_York
+  storage: 2Gi
+  pvcName: sqlserver-datos
+  service:
+    type: ClusterIP
+    port: 1433
+  resources:
+    requests:
+      memory: "2Gi"
+
+floci:
+  replicas: 1
+  image: floci/floci:latest
+  region: us-east-1
+  bucket: inventariopro-imagenes
+  service:
+    type: NodePort
+    port: 4566
+    nodePort: 30566
+
+backend:
+  replicas: 2
+  image: ghcr.io/adminproac/inventariopro-backend:latest
+  imagePullPolicy: Always
+  environment: Development
+  s3PublicUrl: "http://localhost:30566"
+  corsOrigins: "http://localhost:30080,http://localhost:4200"
+  service:
+    type: NodePort
+    port: 8080
+    nodePort: 30500
+  resources:
+    requests:
+      cpu: "100m"
+      memory: "128Mi"
+    limits:
+      memory: "512Mi"
+
+frontend:
+  replicas: 2
+  image: ghcr.io/adminproac/inventariopro-frontend:latest
+  imagePullPolicy: Always
+  service:
+    type: NodePort
+    port: 80
+    nodePort: 30080
+  resources:
+    requests:
+      cpu: "50m"
+      memory: "32Mi"
+    limits:
+      memory: "128Mi"

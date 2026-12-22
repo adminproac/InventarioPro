@@ -1,0 +1,77 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ .Values.sqlserver.pvcName }}
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: sqlserver
+    {{- include "inventariopro.commonLabels" . | nindent 4 }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ .Values.sqlserver.storage }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sqlserver
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: sqlserver
+    {{- include "inventariopro.commonLabels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.sqlserver.replicas }}
+  selector:
+    matchLabels:
+      app: sqlserver
+  template:
+    metadata:
+      labels:
+        app: sqlserver
+    spec:
+      securityContext:
+        fsGroup: 10001
+      containers:
+        - name: sqlserver
+          image: {{ .Values.sqlserver.image }}
+          ports:
+            - containerPort: 1433
+          env:
+            - name: ACCEPT_EULA
+              value: "Y"
+            - name: MSSQL_PID
+              value: {{ .Values.sqlserver.pid | quote }}
+            - name: TZ
+              value: {{ .Values.sqlserver.timezone | quote }}
+            - name: MSSQL_SA_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.secret.existingSecret }}
+                  key: MSSQL_SA_PASSWORD
+          resources:
+            {{- toYaml .Values.sqlserver.resources | nindent 12 }}
+          volumeMounts:
+            - name: datos
+              mountPath: /var/opt/mssql
+      volumes:
+        - name: datos
+          persistentVolumeClaim:
+            claimName: {{ .Values.sqlserver.pvcName }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: sqlserver
+  namespace: {{ .Values.namespace }}
+  labels:
+    app: sqlserver
+    {{- include "inventariopro.commonLabels" . | nindent 4 }}
+spec:
+  type: {{ .Values.sqlserver.service.type }}
+  selector:
+    app: sqlserver
+  ports:
+    - port: {{ .Values.sqlserver.service.port }}
+      targetPort: 1433

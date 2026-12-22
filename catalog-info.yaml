@@ -1,0 +1,201 @@
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: inventariopro
+  title: InventarioPro
+  description: Sistema full-stack de gestion de inventarios, clientes y ordenes (Angular, .NET 8, SQL Server 2022, Floci S3) desplegado en Kubernetes (k3s) con monitoreo y GitOps.
+  tags:
+    - kubernetes
+    - helm
+    - argocd
+    - crossplane
+    - dotnet
+    - angular
+    - sqlserver
+  links:
+    - url: http://10.0.0.248:30080
+      title: InventarioPro Frontend
+      icon: web
+    - url: http://10.0.0.248:30500/swagger
+      title: InventarioPro API Swagger
+      icon: docs
+    - url: http://10.0.0.248:30300/d/inventariopro-sqlserver-audit/inventariopro-and-sql-server-audit
+      title: Grafana - InventarioPro & SQL Server Audit
+      icon: dashboard
+    - url: http://10.0.0.248:30090
+      title: Prometheus Metrics
+      icon: dashboard
+    - url: http://10.0.0.248:30880
+      title: Argo CD GitOps
+      icon: cloud
+    - url: https://github.com/adminproac/InventarioPro
+      title: GitHub Repository
+      icon: github
+spec:
+  owner: group:default/platform-team
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: inventariopro-frontend
+  title: InventarioPro Frontend
+  description: Aplicacion web Angular servida por Nginx con proxy hacia el backend .NET.
+  tags:
+    - angular
+    - nginx
+    - frontend
+  annotations:
+    github.com/project-slug: adminproac/InventarioPro
+    argocd/app-name: inventariopro
+  links:
+    - url: http://10.0.0.248:30080
+      title: Abrir Aplicacion Web
+      icon: web
+    - url: http://10.0.0.248:30300/d/inventariopro-sqlserver-audit/inventariopro-and-sql-server-audit
+      title: Grafana Dashboard
+      icon: dashboard
+    - url: http://10.0.0.248:30880/applications/argocd/inventariopro
+      title: Argo CD Application
+      icon: cloud
+    - url: https://github.com/adminproac/InventarioPro/tree/main/frontend
+      title: Codigo Fuente (GitHub)
+      icon: github
+spec:
+  type: website
+  lifecycle: production
+  owner: group:default/platform-team
+  system: inventariopro
+  consumesApis:
+    - inventariopro-api
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: inventariopro-backend
+  title: InventarioPro Backend API
+  description: API REST en .NET 8 conectada a SQL Server 2022 y almacenamiento de imagenes S3 en Floci.
+  tags:
+    - dotnet
+    - csharp
+    - api
+  annotations:
+    github.com/project-slug: adminproac/InventarioPro
+    argocd/app-name: inventariopro
+  links:
+    - url: http://10.0.0.248:30500/swagger
+      title: Swagger UI
+      icon: docs
+    - url: http://10.0.0.248:30500/api/salud
+      title: Health Check (/api/salud)
+      icon: dashboard
+    - url: http://10.0.0.248:30300/d/inventariopro-sqlserver-audit/inventariopro-and-sql-server-audit
+      title: Grafana Dashboard
+      icon: dashboard
+    - url: https://github.com/adminproac/InventarioPro/tree/main/backend
+      title: Codigo Fuente (GitHub)
+      icon: github
+spec:
+  type: service
+  lifecycle: production
+  owner: group:default/platform-team
+  system: inventariopro
+  providesApis:
+    - inventariopro-api
+  dependsOn:
+    - resource:default/inventariopro-sqlserver
+    - resource:default/inventariopro-floci
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: inventariopro-api
+  title: InventarioPro REST API
+  description: API REST para gestion de categorias, clientes, productos, ordenes e imagenes.
+  tags:
+    - rest
+    - openapi
+  links:
+    - url: http://10.0.0.248:30500/swagger
+      title: Swagger UI
+      icon: docs
+spec:
+  type: openapi
+  lifecycle: production
+  owner: group:default/platform-team
+  system: inventariopro
+  definition: |
+    openapi: 3.0.0
+    info:
+      title: InventarioPro API
+      version: 1.0.0
+    servers:
+      - url: http://10.0.0.248:30500
+    paths:
+      /api/salud:
+        get:
+          summary: Estado de salud del backend
+          responses:
+            '200':
+              description: OK
+      /api/ordenes:
+        get:
+          summary: Listar ordenes
+          responses:
+            '200':
+              description: OK
+      /api/productos:
+        get:
+          summary: Listar productos
+          responses:
+            '200':
+              description: OK
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: inventariopro-sqlserver
+  title: InventarioPro SQL Server 2022
+  description: Base de datos relacional SQL Server 2022 Express con almacenamiento persistente (PVC sqlserver-datos).
+  tags:
+    - sqlserver
+    - database
+  links:
+    - url: http://10.0.0.248:30300/d/inventariopro-sqlserver-audit/inventariopro-and-sql-server-audit
+      title: Grafana SQL Server Audit
+      icon: dashboard
+    - url: http://10.0.0.248:30090
+      title: Prometheus
+      icon: dashboard
+spec:
+  type: database
+  owner: group:default/platform-team
+  system: inventariopro
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: inventariopro-floci
+  title: Floci Local AWS S3 Emulator
+  description: Emulador local de AWS S3 para almacenamiento de imagenes del bucket inventariopro-imagenes.
+  tags:
+    - aws
+    - s3
+    - floci
+  links:
+    - url: http://10.0.0.248:30566/_floci/health
+      title: Floci Health
+      icon: cloud
+spec:
+  type: storage
+  owner: group:default/platform-team
+  system: inventariopro
+---
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: platform-team
+  title: Platform Engineering Team
+  description: Equipo propietario de InventarioPro y la plataforma Kubernetes en otx.
+spec:
+  type: team
+  children: []
